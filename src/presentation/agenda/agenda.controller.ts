@@ -1,5 +1,5 @@
 import {
-  Controller, Get, Post, Put, Delete, Body, Param, Query,
+  Controller, Get, Patch, Post, Put, Delete, Body, Param, Query,
   Req, HttpCode, HttpStatus
 } from '@nestjs/common';
 import { AgendaService } from '../../application/agenda/agenda.service';

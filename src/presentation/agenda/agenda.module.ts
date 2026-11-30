@@ -10,7 +10,7 @@ import { AgendaContact } from '../../domain/agenda-contact.entity';
     TypeOrmModule.forFeature([AgendaEvent, AgendaContact]),
   ],
   controllers: [AgendaController],
-  providers: [AgendaService],
+  providers: [AgendaService],  // ← Apenas isso, sem GoogleCalendarService
   exports: [AgendaService],
 })
 export class AgendaModule {}

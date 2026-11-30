@@ -13,6 +13,7 @@ import { CashFlowModule } from './application/financial/cash-flow.module';
 import { suppliersModule } from './application/suppliers/suppliers.module'; // Corrigido para maiúscula
 import { AiModule } from './application/ai/ai.module';
 import { WebhooksModule } from './application/webhooks/webhooks.module';
+import { AgendaModule } from './presentation/agenda/agenda.module';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { WebhooksModule } from './application/webhooks/webhooks.module';
     AiModule,
     WebhooksModule,
     FinancialModule,
+    AgendaModule,
   ],
 })
 export class AppModule {}

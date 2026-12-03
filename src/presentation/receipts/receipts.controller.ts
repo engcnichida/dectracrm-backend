@@ -1,4 +1,5 @@
 import {
+  BadRequestException, 
   Controller,
   Get,
   Post,
@@ -11,14 +12,19 @@ import {
   UseInterceptors,
   UploadedFiles,
   UseGuards,
+  HttpCode, 
+  HttpStatus,
+  Req  // ✅ CORRIGIDO: 'Req' com R maiúsculo
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ReceiptsService } from '../../application/receipts/receipts.service';
 import { Response } from 'express';
-   import { JwtAuthGuard } from '../../application/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '../../application/auth/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UserRole } from '../../domain/user.entity';
+import { diskStorage } from 'multer';
+import { extname } from 'path';
 
 @Controller('receipts')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -29,11 +35,23 @@ export class ReceiptsController {
   constructor(private readonly receiptsService: ReceiptsService) {}
 
   @Post()
-  @UseInterceptors(FilesInterceptor('attachments', 10, { limits: { fileSize: 2 * 1024 * 1024 } }))
-  createReceipt(
+  @UseInterceptors(FilesInterceptor('attachments', 5, {
+    dest: './uploads/receipts',
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB por arquivo
+  }))
+  @HttpCode(HttpStatus.CREATED)
+  async createReceipt(
+    @Req() req: any,
     @Body() data: any,
-    @UploadedFiles() files: any[],
+    @UploadedFiles() files?: Express.Multer.File[],
   ) {
+    // Parsear JSON fields (porque multipart não envia JSON direto)
+    if (data.attachments && typeof data.attachments === 'string') {
+      try {
+        data.attachments = JSON.parse(data.attachments);
+      } catch {}
+    }
+
     return this.receiptsService.createReceipt(data, files);
   }
 

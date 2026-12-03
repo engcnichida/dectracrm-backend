@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, Like } from 'typeorm';
 import { Receipt, ReceiptType, ReceiptStatus } from '../../domain/receipt.entity';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -52,56 +52,69 @@ export class ReceiptsService {
     return `REC-${year}-${String(nextNumber).padStart(4, '0')}`;
   }
 
-  async createReceipt(data: any, files?: any[]) {
-    this.logger.log(' [createReceipt] Iniciando criação...');
-    
-    try {
-      const receiptNumber = await this.generateReceiptNumber();
-      const attachments: string[] = [];
+async createReceipt(data: any, files?: any[]) {
+  this.logger.log('[createReceipt] Iniciando criação...');
+  this.logger.log('[createReceipt] Dados recebidos:', JSON.stringify(data));
 
-      if (files && files.length > 0) {
-        const uploadDir = path.join(process.cwd(), 'uploads', 'receipts');
-        if (!fs.existsSync(uploadDir)) {
-          fs.mkdirSync(uploadDir, { recursive: true });
-        }
+  try {
+    // ✅ VALIDAÇÃO DO CAMPO TYPE
+    if (!data.type) {
+      throw new BadRequestException('O campo "type" é obrigatório (PRO_LABORE, PJ ou RESSARCIMENTO)');
+    }
 
-        for (const file of files) {
-          const fileName = `${receiptNumber}-${Date.now()}-${file.originalname}`;
-          const filePath = path.join(uploadDir, fileName);
-          fs.writeFileSync(filePath, file.buffer);
-          attachments.push(`/uploads/receipts/${fileName}`);
-        }
+    const validTypes = ['PRO_LABORE', 'PJ', 'RESSARCIMENTO'];
+    if (!validTypes.includes(data.type)) {
+      throw new BadRequestException(`Tipo inválido. Use: ${validTypes.join(', ')}`);
+    }
+
+    const receiptNumber = await this.generateReceiptNumber();
+    const attachments: string[] = [];
+
+    // ✅ PROCESSAR UPLOAD DE ARQUIVOS
+    if (files && files.length > 0) {
+      const uploadDir = path.join(process.cwd(), 'uploads', 'receipts');
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
       }
 
-      const cleanData = {
-        type: data.type,
-        description: data.description,
-        amount: parseFloat(data.amount) || 0,
-        receiptDate: data.receiptDate,
-        issuerName: data.issuerName,
-        city: data.city === '' ? null : data.city,
-        status: data.status || 'PENDENTE',
-        paymentMethod: data.paymentMethod || 'PIX',
-        receiptNumber: receiptNumber,
-        issuerDocument: data.issuerDocument === '' ? null : data.issuerDocument,
-        issuerAddress: data.issuerAddress === '' ? null : data.issuerAddress,
-        linkedEntityType: data.linkedEntityType === '' ? null : data.linkedEntityType,
-        linkedEntityId: data.linkedEntityId === '' ? null : data.linkedEntityId,
-        notes: data.notes === '' ? null : data.notes,
-        attachments: attachments.length > 0 ? attachments : null,
-      };
-
-      const receipt = this.receiptRepo.create(cleanData);
-      const saved = await this.receiptRepo.save(receipt);
-      
-      this.logger.log(`✅ [createReceipt] Recibo ${receiptNumber} criado com sucesso!`);
-      return saved;
-
-    } catch (error: any) {
-      this.logger.error('❌ [createReceipt] Erro ao criar recibo:', error.message);
-      throw error;
+      for (const file of files) {
+        const fileName = `${receiptNumber}-${Date.now()}-${file.originalname}`;
+        const filePath = path.join(uploadDir, fileName);
+        fs.writeFileSync(filePath, file.buffer);
+        attachments.push(`/uploads/receipts/${fileName}`);
+      }
     }
+
+    // ✅ USAR cleanData (com type) NO CREATE
+    const cleanData = {
+      type: data.type,
+      description: data.description,
+      amount: parseFloat(data.amount) || 0,
+      receiptDate: data.issueDate ? new Date(data.issueDate) : (data.receiptDate ? new Date(data.receiptDate) : null),
+      dueDate: data.dueDate ? new Date(data.dueDate) : null,
+      issuerName: data.issuerName || '',
+      city: data.city === '' ? null : data.city,
+      status: data.status || 'PENDENTE',
+      paymentMethod: data.paymentMethod || 'PIX',
+      receiptNumber: receiptNumber,
+      issuerDocument: data.issuerDocument === '' ? null : data.issuerDocument,
+      attachments: attachments.length > 0 ? attachments : null,
+      supplierId: data.supplierId || null,
+    };
+
+    this.logger.log('[createReceipt] Dados limpos:', JSON.stringify(cleanData));
+
+    const receipt = this.receiptRepo.create(cleanData);
+    const saved = await this.receiptRepo.save(receipt);
+
+    this.logger.log(`[createReceipt] Recibo ${receiptNumber} criado com sucesso!`);
+    return saved;
+
+  } catch (error: any) {
+    this.logger.error('[createReceipt] Erro ao criar recibo:', error.message);
+    throw error;
   }
+}
 
   async findAll(filters?: { type?: string; status?: string; startDate?: string; endDate?: string }) {
     const query = this.receiptRepo.createQueryBuilder('r');

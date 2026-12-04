@@ -132,26 +132,27 @@ async findAll(filters?: { type?: string; status?: string; startDate?: string; en
 }
 
   async updateReceipt(id: string, data: any, files?: any[]) {
-    this.logger.log(`🔄 [updateReceipt] Atualizando recibo ${id}...`);
-    
+    this.logger.log(`[updateReceipt] Atualizando recibo ${id}...`);
+
     const receipt = await this.receiptRepo.findOne({ where: { id } });
     if (!receipt) throw new NotFoundException('Recibo não encontrado');
-    
+
     // 1. Processar upload de arquivos (se houver)
     if (files && files.length > 0) {
       const uploadDir = path.join(process.cwd(), 'uploads', 'receipts');
       if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
-      
-      const attachments = receipt.attachments || [];
+
+      const currentAttachments = receipt.attachments || [];
       for (const file of files) {
-        const fileName = `${receipt.receiptNumber || 'REC'}-${Date.now()}-${file.originalname}`;
-        fs.writeFileSync(path.join(uploadDir, fileName), file.buffer);
-        attachments.push(`/uploads/receipts/${fileName}`);
+        const fileName = `${id}-${Date.now()}-${file.originalname}`;
+        const filePath = path.join(uploadDir, fileName);
+        fs.writeFileSync(filePath, file.buffer);
+        currentAttachments.push(`/uploads/receipts/${fileName}`);
       }
-      data.attachments = attachments;
+      data.attachments = currentAttachments;
     }
 
-    // 2. ✅ CORREÇÃO INFALÍVEL: Montar o payload de atualização com segurança
+    // 2. Montar o payload de atualização com segurança
     const updatePayload: any = {};
     if (data.description !== undefined) updatePayload.description = data.description;
     if (data.amount !== undefined) updatePayload.amount = data.amount;
@@ -160,24 +161,29 @@ async findAll(filters?: { type?: string; status?: string; startDate?: string; en
     if (data.city !== undefined) updatePayload.city = data.city;
     if (data.attachments !== undefined) updatePayload.attachments = data.attachments;
     
-    // ✅ CORREÇÃO DE DATAS: Evita o erro "NaN" se o valor for null, undefined ou string vazia
+    // ✅ GARANTIR QUE O TYPE SEJA ATUALIZADO (ou mantido o anterior)
+    updatePayload.type = data.type || receipt.type;
+
+    // ✅ CORREÇÃO DE DATAS: Evita erro "NaN" se o valor for null, undefined ou string vazia
     if (data.issueDate && data.issueDate !== '') {
       updatePayload.receiptDate = new Date(data.issueDate + 'T12:00:00');
-    } else {
-      updatePayload.receiptDate = null; // Salva como NULL no banco, sem erro
+    } else if (data.issueDate === '') {
+      updatePayload.receiptDate = null;
     }
 
     if (data.dueDate && data.dueDate !== '') {
       updatePayload.dueDate = new Date(data.dueDate + 'T12:00:00');
-    } else {
+    } else if (data.dueDate === '') {
       updatePayload.dueDate = null;
     }
 
-    // Executa a atualização no banco
+    // 3. Executa a atualização no banco
     await this.receiptRepo.update(id, updatePayload);
     
     this.logger.log(`✅ [updateReceipt] Recibo ${id} atualizado com sucesso!`);
-    return this.receiptRepo.findOne({ where: { id } });
+    
+    // Retorna o recibo atualizado com as relações
+    return this.receiptRepo.findOne({ where: { id }, relations: ['supplier'] });
   }
 
   async deleteReceipt(id: string) {

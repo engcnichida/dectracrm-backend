@@ -14,6 +14,7 @@ import { suppliersModule } from './application/suppliers/suppliers.module'; // C
 import { AiModule } from './application/ai/ai.module';
 import { WebhooksModule } from './application/webhooks/webhooks.module';
 import { AgendaModule } from './presentation/agenda/agenda.module';
+import { AutomationModule } from './application/automation/automation.module';
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { AgendaModule } from './presentation/agenda/agenda.module';
     WebhooksModule,
     FinancialModule,
     AgendaModule,
+    AutomationModule, // ✅ ADICIONE ESTA LINHA
   ],
 })
 export class AppModule {}

@@ -13,8 +13,8 @@ export class Receivable {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column( {nullable: true} )
-  contractId: string;
+  @Column({ nullable: true })
+  contractId: string; // Vínculo direto com contrato
 
   @ManyToOne(() => Contract, { nullable: true })
   @JoinColumn({ name: 'contractId' })
@@ -43,6 +43,20 @@ export class Receivable {
 
   @Column({ type: 'enum', enum: ReceivableStatus, default: ReceivableStatus.PENDENTE })
   status: ReceivableStatus;
+
+    // ===== NOVOS CAMPOS PARA AUTOMAÇÃO (FASE 1) =====
+  
+  @Column({ nullable: true })
+  originId: string; // ID do contrato/kanban/lead de origem
+
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  originType: string; // 'CONTRACT', 'KANBAN', 'MANUAL'
+
+  @Column({ default: false })
+  needsAttention: boolean; // Flag para alertas (5 dias antes do vencimento)
+
+  @Column({ type: 'text', nullable: true })
+  notes: string; // Observações sobre o recebimento
 
   @CreateDateColumn()
   createdAt: Date;

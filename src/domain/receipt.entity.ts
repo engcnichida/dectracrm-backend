@@ -22,6 +22,23 @@ export class Receipt {
   @Column({ type: 'varchar', length: 50, default: 'PRO_LABORE' })
   type: string; // Agora aceita qualquer valor (ex: 'PRO_LABORE', 'PJ', 'COMISSAO', 'OUTRO')
 
+    // ===== NOVOS CAMPOS PARA AUTOMAÇÃO (FASE 1) =====
+  
+  @Column({ type: 'varchar', length: 30, default: 'ORDINARIA' })
+  expenseCategory: string; // ORDINARIA, OPERACIONAL, ADMINISTRATIVA
+
+  @Column({ default: false })
+  isRecurring: boolean; // Se é despesa recorrente
+
+  @Column({ nullable: true })
+  recurrenceDay: number; // Dia do mês para repetição (1-28)
+
+  @Column({ nullable: true })
+  contractId: string; // Vínculo com contrato (para OPERACIONAL)
+
+  @Column({ nullable: true })
+  recurringParentId: string; // ID da despesa original (para rastrear recorrências)
+  
   @Column({ type: 'varchar', length: 30, unique: true })
   receiptNumber: string; // Ex: REC-2026-0001
 

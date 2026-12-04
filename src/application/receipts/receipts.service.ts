@@ -57,7 +57,7 @@ async createReceipt(data: any, files?: any[]) {
   try {
     // ✅ VALIDAÇÃO DO CAMPO TYPE
     if (!data.type) {
-      throw new BadRequestException('O campo "type" é obrigatório (PRO_LABORE, PJ ou RESSARCIMENTO)');
+      throw new BadRequestException('O campo "type" é obrigatório (PRO_LABORE, PJ, RESSARCIMENTO E DIARIA)');
     }
 
     const validTypes = ['PRO_LABORE', 'PJ', 'RESSARCIMENTO', 'DIARIA'];

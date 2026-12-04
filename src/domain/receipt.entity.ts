@@ -5,6 +5,7 @@ export enum ReceiptType {
   PRO_LABORE = 'PRO_LABORE',
   PJ = 'PJ',
   RESSARCIMENTO = 'RESSARCIMENTO',
+  DIARIA = 'DIÁRIA'
 }
 
 export enum ReceiptStatus {
@@ -18,8 +19,8 @@ export class Receipt {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column({ type: 'varchar', length: 20 })
-  type: ReceiptType; // PRO_LABORE, PJ ou RESSARCIMENTO
+  @Column({ type: 'varchar', length: 50, default: 'PRO_LABORE' })
+  type: string; // Agora aceita qualquer valor (ex: 'PRO_LABORE', 'PJ', 'COMISSAO', 'OUTRO')
 
   @Column({ type: 'varchar', length: 30, unique: true })
   receiptNumber: string; // Ex: REC-2026-0001

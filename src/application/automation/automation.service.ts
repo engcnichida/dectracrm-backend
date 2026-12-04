@@ -2,8 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, LessThanOrEqual, MoreThanOrEqual, Between } from 'typeorm';
-import { Receipt } from '../../domain/receipt.entity';
-import { Receivable } from '../../domain/receivable.entity';
+import { Receipt, ReceiptStatus } from '../../domain/receipt.entity'; // ✅ IMPORTADO ENUM
+import { Receivable, ReceivableStatus } from '../../domain/receivable.entity'; // ✅ IMPORTADO ENUM
 
 @Injectable()
 export class AutomationService {
@@ -37,15 +37,13 @@ export class AutomationService {
     const today = new Date();
     const fiveBusinessDaysAhead = this.addBusinessDays(today, 5);
 
-    // Buscar recebimentos pendentes que vencem nos próximos 5 dias úteis
     const upcomingReceivables = await this.receivableRepo.find({
       where: {
-        status: 'PENDENTE',
+        status: ReceivableStatus.PENDENTE, // ✅ CORRIGIDO: Usando o Enum
         dueDate: Between(today, fiveBusinessDaysAhead),
       },
     });
 
-    // Marcar como "precisa de atenção"
     for (const receivable of upcomingReceivables) {
       if (!receivable.needsAttention) {
         receivable.needsAttention = true;
@@ -64,7 +62,6 @@ export class AutomationService {
     const today = new Date();
     const currentDay = today.getDate();
 
-    // Buscar despesas recorrentes que devem ser geradas hoje
     const recurringExpenses = await this.receiptRepo.find({
       where: {
         isRecurring: true,
@@ -75,8 +72,7 @@ export class AutomationService {
     let generated = 0;
 
     for (const expense of recurringExpenses) {
-      // Verificar se já existe uma despesa para este mês (evitar duplicação)
-      const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, expense.recurrenceDay);
+      const nextMonth = new Date(today.getFullYear(), today.getMonth() + 1, expense.recurrenceDay || 1);
       
       const existingExpense = await this.receiptRepo.findOne({
         where: {
@@ -88,7 +84,6 @@ export class AutomationService {
         },
       });
 
-      // Se não existe, clonar para o próximo mês
       if (!existingExpense) {
         const newExpense = this.receiptRepo.create({
           description: expense.description,
@@ -98,10 +93,10 @@ export class AutomationService {
           supplierId: expense.supplierId,
           contractId: expense.contractId,
           city: expense.city,
-          status: 'PENDENTE',
+          status: ReceiptStatus.PENDENTE, // ✅ CORRIGIDO: Usando o Enum
           receiptDate: nextMonth,
           dueDate: nextMonth,
-          isRecurring: false, // A cópia não é recorrente (só a original)
+          isRecurring: false,
           recurringParentId: expense.id,
           issuerName: expense.issuerName,
           issuerDocument: expense.issuerDocument,
@@ -125,7 +120,7 @@ export class AutomationService {
     while (addedDays < days) {
       result.setDate(result.getDate() + 1);
       const dayOfWeek = result.getDay();
-      if (dayOfWeek !== 0 && dayOfWeek !== 6) { // Ignorar sábado (6) e domingo (0)
+      if (dayOfWeek !== 0 && dayOfWeek !== 6) {
         addedDays++;
       }
     }
@@ -138,7 +133,7 @@ export class AutomationService {
     const receivable = await this.receivableRepo.findOne({ where: { id } });
     if (!receivable) throw new Error('Recebimento não encontrado');
 
-    receivable.status = 'RECEBIDO';
+    receivable.status = ReceivableStatus.RECEBIDO; // ✅ CORRIGIDO: Usando o Enum
     receivable.needsAttention = false;
     receivable.notes = (receivable.notes || '') + `\n[${new Date().toISOString()}] Confirmado como recebido`;
 
@@ -150,7 +145,7 @@ export class AutomationService {
     const receipt = await this.receiptRepo.findOne({ where: { id } });
     if (!receipt) throw new Error('Despesa não encontrada');
 
-    receipt.status = 'PAGO';
+    receipt.status = ReceiptStatus.PAGO; // ✅ CORRIGIDO: Usando o Enum
     receipt.notes = (receipt.notes || '') + `\n[${new Date().toISOString()}] Pagamento confirmado`;
 
     return this.receiptRepo.save(receipt);
@@ -168,7 +163,7 @@ export class AutomationService {
     ] = await Promise.all([
       this.receivableRepo.count({
         where: {
-          status: 'PENDENTE',
+          status: ReceivableStatus.PENDENTE, // ✅ CORRIGIDO: Usando o Enum
           dueDate: Between(today, fiveBusinessDaysAhead),
         },
       }),
@@ -176,7 +171,7 @@ export class AutomationService {
         where: { isRecurring: true },
       }),
       this.receivableRepo.count({
-        where: { needsAttention: true, status: 'PENDENTE' },
+        where: { needsAttention: true, status: ReceivableStatus.PENDENTE }, // ✅ CORRIGIDO: Usando o Enum
       }),
     ]);
 

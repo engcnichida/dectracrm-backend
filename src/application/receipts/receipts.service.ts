@@ -16,14 +16,12 @@ export class ReceiptsService {
   ) {}
 
   // ✅ Método findOne que estava faltando
-  async findOne(id: string) {
-    const receipt = await this.receiptRepo.findOne({ where: { id } });
-    if (!receipt) throw new NotFoundException('Recibo não encontrado');
-    return {
-      ...receipt,
-      city: this.cleanCity(receipt.city)
-    };
-  }
+async findOne(id: string) {
+  return this.receiptRepo.findOne({ 
+    where: { id },
+    relations: ['supplier'] // ✅ ADICIONE ESTA LINHA
+  });
+}
 
   // Função para limpar dados sujos
   private cleanCity(city: any): string {
@@ -116,20 +114,22 @@ async createReceipt(data: any, files?: any[]) {
   }
 }
 
-  async findAll(filters?: { type?: string; status?: string; startDate?: string; endDate?: string }) {
-    const query = this.receiptRepo.createQueryBuilder('r');
-    if (filters?.type) query.andWhere('r.type = :type', { type: filters.type });
-    if (filters?.status) query.andWhere('r.status = :status', { status: filters.status });
-    if (filters?.startDate) query.andWhere('r.receiptDate >= :startDate', { startDate: filters.startDate });
-    if (filters?.endDate) query.andWhere('r.receiptDate <= :endDate', { endDate: filters.endDate });
-    
-    const receipts = await query.orderBy('r.receiptDate', 'DESC').getMany();
-    
-    return receipts.map(r => ({
-      ...r,
-      city: this.cleanCity(r.city)
-    }));
-  }
+async findAll(filters?: { type?: string; status?: string; startDate?: string; endDate?: string }) {
+  const query = this.receiptRepo.createQueryBuilder('r')
+    .leftJoinAndSelect('r.supplier', 'supplier'); // ✅ ADICIONE ESTA LINHA
+
+  if (filters?.type) query.andWhere('r.type = :type', { type: filters.type });
+  if (filters?.status) query.andWhere('r.status = :status', { status: filters.status });
+  if (filters?.startDate) query.andWhere('r.receiptDate >= :startDate', { startDate: filters.startDate });
+  if (filters?.endDate) query.andWhere('r.receiptDate <= :endDate', { endDate: filters.endDate });
+
+  const receipts = await query.orderBy('r.receiptDate', 'DESC').getMany();
+
+  return receipts.map(r => ({
+    ...r,
+    city: this.cleanCity(r.city)
+  }));
+}
 
   async updateReceipt(id: string, data: any, files?: any[]) {
     this.logger.log(`🔄 [updateReceipt] Atualizando recibo ${id}...`);
@@ -365,16 +365,16 @@ async createReceipt(data: any, files?: any[]) {
     return { total, totalValuePaid: Number(totalValue?.total || 0), byType };
   }
   async findLastFromSupplier(supplierId: string) {
-  const lastReceipt = await this.receiptRepo.findOne({
-    where: { supplierId },
-    order: { createdAt: 'DESC' },
-    relations: ['supplier'],
-  });
-  
-  if (!lastReceipt) {
-    return null; // Nunca emitiu recibo para esse prestador
+    const lastReceipt = await this.receiptRepo.findOne({
+      where: { supplierId },
+      order: { createdAt: 'DESC' }, // Ou 'receiptDate', dependendo do que está na sua entidade
+      relations: ['supplier'],
+    });
+    
+    if (!lastReceipt) {
+      return null; // Nunca emitiu recibo para esse prestador
+    }
+    
+    return lastReceipt;
   }
-  
-  return lastReceipt;
-}
 }

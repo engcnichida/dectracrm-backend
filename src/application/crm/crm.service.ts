@@ -2277,13 +2277,19 @@ async updateExpense(id: string, data: any) {
   }
   // ✅ MÉTODO PARA TRANSFERIR CONTRATO/OPORTUNIDADE PARA OUTRO CLIENTE
   async reassignContract(id: string, newCustomerId: string) {
-    this.logger.log(`[Reassign] Transferindo oportunidade/contrato ${id} para o cliente ${newCustomerId}`);
+    this.logger.log(`[Reassign] Transferindo oportunidade ${id} para o cliente ${newCustomerId}`);
 
-    // ✅ CORRIGIDO: Usando o nome exato do seu repositório (opportunityRepo)
-    await this.opportunityRepo.update(id, { 
-      customerId: newCustomerId 
+    // 1. Busca o nome do novo cliente para atualizar o campo de texto também
+    const newCustomer = await this.customerRepo.findOne({ where: { id: newCustomerId } });
+    const newCompanyName = newCustomer ? newCustomer.name : 'Cliente Transferido';
+
+    // 2. Atualiza TANTO o vínculo (ID) quanto o nome (texto) para evitar falhas na busca
+    await this.opportunityRepo.update(id, {
+      customerId: newCustomerId,
+      company: newCompanyName 
     });
 
+    // 3. Retorna o registro atualizado com os dados do novo cliente
     return this.opportunityRepo.findOne({ 
       where: { id }, 
       relations: ['customer'] 

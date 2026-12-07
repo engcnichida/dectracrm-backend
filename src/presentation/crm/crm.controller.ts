@@ -133,8 +133,8 @@ export class CrmController {
     return this.crmService.getCustomerWithContracts(id);
   }
 
-  // ==========================================
-  // 3. CONTRATOS
+    // ==========================================
+  // 3. CONTRATOS / OPORTUNIDADES
   // ==========================================
   
   @Roles(UserRole.ADMIN, UserRole.GERENTE, UserRole.MARKETING, UserRole.VENDEDOR)
@@ -152,6 +152,16 @@ export class CrmController {
   @Roles(UserRole.ADMIN, UserRole.GERENTE)
   @Delete('contracts/:id')
   deleteContract(@Param('id') id: string) { return this.crmService.deleteContract(id); }
+
+  // ✅ NOVO ENDPOINT: TRANSFERIR CONTRATO (Delegado ao Service)
+  @Roles(UserRole.ADMIN, UserRole.GERENTE, UserRole.VENDEDOR)
+  @Put('opportunities/:id/reassign')
+  async reassignContract(
+    @Param('id') id: string,
+    @Body() body: { newCustomerId: string },
+  ) {
+    return this.crmService.reassignContract(id, body.newCustomerId);
+  } 
 
   // ==========================================
   // 4. FINANCEIRO (CONTAS A RECEBER / PAGAR / DASHBOARD)

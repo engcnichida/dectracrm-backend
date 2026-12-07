@@ -181,6 +181,24 @@ export class CrmService {
     return saved;
   }
 
+    // ✅ MÉTODO PARA TRANSFERIR CONTRATO/OPORTUNIDADE PARA OUTRO CLIENTE
+  async reassignContract(id: string, newCustomerId: string) {
+    this.logger.log(`[Reassign] Transferindo oportunidade/contrato ${id} para o cliente ${newCustomerId}`);
+
+    // ⚠️ ATENÇÃO: Verifique no seu construtor se o nome do repositório é 
+    // 'opportunityRepository', 'contractRepository' ou 'opportunitiesRepository'.
+    // Ajuste o nome abaixo se for diferente no seu código.
+    await this.opportunityRepository.update(id, { 
+      customerId: newCustomerId 
+    });
+
+    // Retorna o registro atualizado com os dados do novo cliente
+    return this.opportunityRepository.findOne({ 
+      where: { id }, 
+      relations: ['customer'] 
+    });
+  }
+  
   async updateOpportunity(id: string, data: any) {
     console.log('📝 [updateOpportunity] Dados recebidos para atualização:', data);
 

@@ -181,24 +181,7 @@ export class CrmService {
     return saved;
   }
 
-    // ✅ MÉTODO PARA TRANSFERIR CONTRATO/OPORTUNIDADE PARA OUTRO CLIENTE
-  async reassignContract(id: string, newCustomerId: string) {
-    this.logger.log(`[Reassign] Transferindo oportunidade/contrato ${id} para o cliente ${newCustomerId}`);
 
-    // ⚠️ ATENÇÃO: Verifique no seu construtor se o nome do repositório é 
-    // 'opportunityRepository', 'contractRepository' ou 'opportunitiesRepository'.
-    // Ajuste o nome abaixo se for diferente no seu código.
-    await this.opportunityRepository.update(id, { 
-      customerId: newCustomerId 
-    });
-
-    // Retorna o registro atualizado com os dados do novo cliente
-    return this.opportunityRepository.findOne({ 
-      where: { id }, 
-      relations: ['customer'] 
-    });
-  }
-  
   async updateOpportunity(id: string, data: any) {
     console.log('📝 [updateOpportunity] Dados recebidos para atualização:', data);
 
@@ -2291,5 +2274,19 @@ async updateExpense(id: string, data: any) {
       console.error('❌ [Enrich] Erro ao conectar com Lead Intelligence:', error.message);
       throw new Error('Falha ao enriquecer lead. Verifique se o serviço de Inteligência está no ar.');
     }
+  }
+  // ✅ MÉTODO PARA TRANSFERIR CONTRATO/OPORTUNIDADE PARA OUTRO CLIENTE
+  async reassignContract(id: string, newCustomerId: string) {
+    this.logger.log(`[Reassign] Transferindo oportunidade/contrato ${id} para o cliente ${newCustomerId}`);
+
+    // ✅ CORRIGIDO: Usando o nome exato do seu repositório (opportunityRepo)
+    await this.opportunityRepo.update(id, { 
+      customerId: newCustomerId 
+    });
+
+    return this.opportunityRepo.findOne({ 
+      where: { id }, 
+      relations: ['customer'] 
+    });
   }
 } 

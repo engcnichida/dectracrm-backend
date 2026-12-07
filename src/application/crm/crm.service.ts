@@ -2279,20 +2279,30 @@ async updateExpense(id: string, data: any) {
   async reassignContract(id: string, newCustomerId: string) {
     this.logger.log(`[Reassign] Transferindo oportunidade ${id} para o cliente ${newCustomerId}`);
 
-    // 1. Busca o nome do novo cliente para atualizar o campo de texto também
-    const newCustomer = await this.customerRepo.findOne({ where: { id: newCustomerId } });
-    const newCompanyName = newCustomer ? newCustomer.name : 'Cliente Transferido';
+    try {
+      // 1. Tenta buscar o nome do novo cliente (AJUSTE O NOME DO REPOSITÓRIO AQUI SE NECESSÁRIO)
+      const newCustomer = await this.customerRepo.findOne({ where: { id: newCustomerId } });
+      
+      // 2. Define o nome da empresa (fallback seguro se não encontrar o cliente)
+      const newCompanyName = newCustomer ? newCustomer.name : 'Cliente Transferido';
 
-    // 2. Atualiza TANTO o vínculo (ID) quanto o nome (texto) para evitar falhas na busca
-    await this.opportunityRepo.update(id, {
-      customerId: newCustomerId,
-      company: newCompanyName 
-    });
+      // 3. Atualiza TANTO o vínculo (ID) quanto o nome (texto) no banco
+      await this.opportunityRepo.update(id, {
+        customerId: newCustomerId,
+        company: newCompanyName 
+      });
 
-    // 3. Retorna o registro atualizado com os dados do novo cliente
-    return this.opportunityRepo.findOne({ 
-      where: { id }, 
-      relations: ['customer'] 
-    });
+      this.logger.log(`✅ [Reassign] Contrato ${id} transferido com sucesso para: ${newCompanyName}`);
+
+      // 4. Retorna o registro atualizado com os dados do novo cliente
+      return this.opportunityRepo.findOne({ 
+        where: { id }, 
+        relations: ['customer'] 
+      });
+
+    } catch (error) {
+      this.logger.error(`❌ [Reassign] Erro ao transferir contrato ${id}:`, error);
+      throw new Error('Falha ao transferir o contrato. Verifique os logs.');
+    }
   }
 } 

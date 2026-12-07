@@ -2178,17 +2178,31 @@ async updateExpense(id: string, data: any) {
     if (!initialOpp) throw new NotFoundException('Registro não encontrado');
 
     const customerId = initialOpp.customerId;
-    // Usa 'company' ou 'title' (colunas que existem de fato)
-    const companyName = initialOpp.company || initialOpp.title || 'Empresa';
+    
+    // ✅ CORREÇÃO: Se tiver customerId, busca o nome REAL do cliente no banco
+    let companyName = 'Empresa';
+    if (customerId) {
+      const customer = await this.customerRepo.findOne({ where: { id: customerId } });
+      companyName = customer ? customer.name : (initialOpp.company || initialOpp.title || 'Empresa');
+      
+      // 🔧 AUTO-HEALING: Se o company do contrato estiver diferente do nome real do cliente, corrige automaticamente
+      if (initialOpp.company !== companyName) {
+        this.logger.log(`🔧 [Auto-Heal] Corrigindo company do contrato ${id}: "${initialOpp.company}" → "${companyName}"`);
+        await this.opportunityRepo.update(id, { company: companyName });
+      }
+    } else {
+      companyName = initialOpp.company || initialOpp.title || 'Empresa';
+    }
 
-    // 2. Busca TODOS os contratos/oportunidades desta empresa
+    // 2. Busca TODOS os contratos/oportunidades deste cliente
+    // ✅ CORREÇÃO: Prioriza SEMPRE o customerId (fonte primária de verdade)
     let contractsQuery = this.opportunityRepo.createQueryBuilder('o');
     if (customerId) {
       contractsQuery = contractsQuery.where('o.customerId = :customerId', { customerId });
     } else {
-      // ✅ CORREÇÃO: Usando APENAS 'o.company' e 'o.title'
+      // Fallback apenas se não tiver customerId (contratos muito antigos)
       contractsQuery = contractsQuery.where(
-        'o.company ILIKE :name OR o.title ILIKE :name', 
+        'o.company ILIKE :name OR o.title ILIKE :name',
         { name: `%${companyName}%` }
       );
     }
@@ -2203,9 +2217,9 @@ async updateExpense(id: string, data: any) {
     } else if (contractIds.length > 0) {
       receivablesQuery = receivablesQuery.where('r.contractId IN (:...contractIds)', { contractIds });
     } else {
-      receivablesQuery = receivablesQuery.where('1=0'); // Fallback seguro
+      receivablesQuery = receivablesQuery.where('1=0');
     }
-    
+
     const allReceivables = await receivablesQuery.orderBy('r.dueDate', 'DESC').getMany();
 
     // 4. Deduplicação por ID
@@ -2221,18 +2235,19 @@ async updateExpense(id: string, data: any) {
 
     return {
       customer: {
-        id: customerId || 'N/A',
+        id: customerId || bestCustomerData.id,
         name: companyName,
-        contactName: bestCustomerData.contactName || 'N/A',
-        contactPhone: bestCustomerData.contactPhone || 'N/A',
-        contactEmail: bestCustomerData.contactEmail || 'N/A',
-        industry: bestCustomerData.industry || 'N/A',
+        industry: bestCustomerData.industry || '',
+        contactName: bestCustomerData.contactName || '',
+        contactPhone: bestCustomerData.contactPhone || '',
+        contactEmail: bestCustomerData.contactEmail || '',
       },
+      primaryOpportunity: initialOpp,
       contracts: uniqueContracts,
       receivables: uniqueReceivables,
-      primaryOpportunity: initialOpp 
     };
   }
+
   async enrichLeadWithIntelligence(opportunityId: string) {
     const opp = await this.opportunityRepo.findOne({ where: { id: opportunityId } });
     if (!opp) throw new NotFoundException('Oportunidade não encontrada');
@@ -2280,21 +2295,16 @@ async updateExpense(id: string, data: any) {
     this.logger.log(`[Reassign] Transferindo oportunidade ${id} para o cliente ${newCustomerId}`);
 
     try {
-      // 1. Tenta buscar o nome do novo cliente (AJUSTE O NOME DO REPOSITÓRIO AQUI SE NECESSÁRIO)
       const newCustomer = await this.customerRepo.findOne({ where: { id: newCustomerId } });
-      
-      // 2. Define o nome da empresa (fallback seguro se não encontrar o cliente)
       const newCompanyName = newCustomer ? newCustomer.name : 'Cliente Transferido';
 
-      // 3. Atualiza TANTO o vínculo (ID) quanto o nome (texto) no banco
       await this.opportunityRepo.update(id, {
         customerId: newCustomerId,
         company: newCompanyName 
       });
 
-      this.logger.log(`✅ [Reassign] Contrato ${id} transferido com sucesso para: ${newCompanyName}`);
+      this.logger.log(`✅ [Reassign] Contrato ${id} transferido para: ${newCompanyName} (${newCustomerId})`);
 
-      // 4. Retorna o registro atualizado com os dados do novo cliente
       return this.opportunityRepo.findOne({ 
         where: { id }, 
         relations: ['customer'] 
